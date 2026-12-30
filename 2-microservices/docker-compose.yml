@@ -1,0 +1,17 @@
+# Four small containers instead of one big program.
+# There is no restart policy on purpose: a crashed container stays down,
+# which leads to the question "who restarts it at 2 AM?"
+services:
+  web:
+    build: ./web
+    image: canteen-web:v1
+    ports: ["8080:8080"]
+  menu:
+    build: ./menu
+    image: canteen-menu:v1
+  orders:
+    build: ./orders
+    image: canteen-orders:v1
+  payment:
+    build: ./payment
+    image: canteen-payment:v1

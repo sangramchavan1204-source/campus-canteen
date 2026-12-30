@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Canteen</title>
+<style>
+  :root { --ink:#1d2420; --line:#cfd6d0; --brand:#1f5c3f; --good:#1a7f45; --bad:#c22626; }
+  body.micro { --brand:#1c4f8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:20px/1.4 system-ui,sans-serif; background:#f3f5f3; color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:16px 28px; display:flex; flex-wrap:wrap; gap:8px 24px; justify-content:space-between; align-items:center; }
+  h1 { margin:0; font-size:28px; }
+  #style { font-size:24px; font-weight:700; }
+  main { max-width:1200px; margin:24px auto; padding:0 20px; display:grid; grid-template-columns:1fr 1.25fr; gap:24px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:22px; }
+  h2 { margin:0 0 14px; font-size:22px; }
+  .item { display:flex; align-items:center; gap:14px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .item span:first-child { flex:1; }
+  button { font:inherit; font-weight:600; padding:8px 18px; border:0; border-radius:8px; background:var(--brand); color:#fff; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid #e0a100; outline-offset:2px; }
+  label { display:block; margin:18px 0 6px; }
+  input { font:inherit; width:100%; padding:9px 12px; border:1px solid #7d877f; border-radius:8px; }
+  #result { min-height:58px; margin:16px 0 0; font-weight:600; }
+  .good { color:var(--good); } .bad { color:var(--bad); }
+  .svc { padding:12px 0; border-bottom:1px solid var(--line); }
+  .top { display:flex; justify-content:space-between; font-weight:700; font-size:22px; }
+  .where { font-size:16px; color:#4d5750; overflow-wrap:anywhere; min-height:23px; }
+  .bars { display:flex; gap:3px; height:26px; margin-top:6px; }
+  .bars i { flex:1; border-radius:2px; background:#e3e7e3; }
+  .bars i.up { background:var(--good); } .bars i.down { background:var(--bad); }
+  .note { font-size:16px; color:#4d5750; margin:12px 0 0; }
+  @media (max-width:800px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><h1>Campus Canteen</h1><div id="style">Connecting…</div></header>
+<main>
+  <section>
+    <h2>Menu</h2>
+    <div id="menu"></div>
+    <label for="coupon">Coupon code (optional)</label>
+    <input id="coupon" autocomplete="off">
+    <p id="result" role="status"></p>
+  </section>
+  <section>
+    <h2>Live health check</h2>
+    <div id="services"></div>
+    <p class="note">Checked every second. Each bar is one check: green is working, red is down.</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const names = {menu: "Menu", orders: "Orders", payment: "Payment"};
+const history = {menu: [], orders: [], payment: []};
+const BARS = 40;
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {cache: "no-store", signal: AbortSignal.timeout(6000), ...options});
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.message);
+  return body;
+}
+
+for (const key in names) {
+  $("services").insertAdjacentHTML("beforeend",
+    `<div class="svc"><div class="top"><span>${names[key]}</span><span id="${key}-state">…</span></div>
+     <div class="where" id="${key}-where"></div>
+     <div class="bars" id="${key}-bars">${"<i></i>".repeat(BARS)}</div></div>`);
+}
+
+async function check(key) {
+  let up = true;
+  try {
+    const s = await api("api/status/" + key);
+    $(key + "-where").textContent = `${s.version}, running on ${s.server}`;
+  } catch { up = false; $(key + "-where").textContent = "No answer"; }
+  $(key + "-state").textContent = up ? "Working" : "DOWN";
+  $(key + "-state").className = up ? "good" : "bad";
+  history[key] = [...history[key], up].slice(-BARS);
+  const bars = $(key + "-bars").children, gap = BARS - history[key].length;
+  history[key].forEach((ok, i) => bars[gap + i].className = ok ? "up" : "down");
+}
+
+let shown = "";
+async function loadMenu() {
+  try {
+    const {items} = await api("api/menu");
+    if (JSON.stringify(items) === shown) return;
+    shown = JSON.stringify(items);
+    $("menu").replaceChildren(...items.map(item => {
+      const row = document.createElement("div"); row.className = "item";
+      const name = document.createElement("span"); name.textContent = item.name;
+      const price = document.createElement("span"); price.textContent = "₹" + item.price;
+      const button = document.createElement("button"); button.textContent = "Order";
+      button.setAttribute("aria-label", "Order " + item.name);
+      button.onclick = () => order(item.id);
+      row.append(name, price, button); return row;
+    }));
+  } catch {
+    shown = ""; $("menu").innerHTML = '<p class="bad">Menu is not available</p>';
+  }
+}
+
+async function order(id) {
+  $("result").textContent = "Placing order…"; $("result").className = "";
+  try {
+    const r = await api("api/orders", {method: "POST", body: JSON.stringify({item_id: id, coupon: $("coupon").value.trim()})});
+    $("result").textContent = r.message; $("result").className = "good";
+  } catch (e) {
+    const known = /unavailable|down|not found/i.test(e.message);
+    $("result").textContent = known ? e.message : "The website is not responding"; $("result").className = "bad";
+  }
+  $("coupon").value = "";
+}
+
+async function info() {
+  try {
+    const {style} = await api("api/info");
+    $("style").textContent = style; document.body.className = style === "Microservices" ? "micro" : "";
+  } catch { setTimeout(info, 1000); }
+}
+
+async function loop() {
+  await Promise.all([...Object.keys(names).map(check), loadMenu()]);
+  setTimeout(loop, 1000);
+}
+info(); loop();
+</script>
+</body>
+</html>

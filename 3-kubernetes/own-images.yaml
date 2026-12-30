@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: menu
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: menu}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # start the new pod before stopping the old one
+  template:
+    metadata:
+      labels: {app: menu}
+    spec:
+      containers:
+        - name: menu
+          image: canteen-menu:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: VERSION, value: v1}
+          ports: [{containerPort: 8080}]
+          readinessProbe:                 # send users here only when the app is ready
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 1
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:                      # finish current users before stopping
+              exec: {command: ["sleep", "4"]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: menu
+spec:
+  selector: {app: menu}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: payment}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # start the new pod before stopping the old one
+  template:
+    metadata:
+      labels: {app: payment}
+    spec:
+      containers:
+        - name: payment
+          image: canteen-payment:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: VERSION, value: v1}
+          ports: [{containerPort: 8080}]
+          readinessProbe:                 # send users here only when the app is ready
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 1
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:                      # finish current users before stopping
+              exec: {command: ["sleep", "4"]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+spec:
+  selector: {app: payment}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: orders}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # start the new pod before stopping the old one
+  template:
+    metadata:
+      labels: {app: orders}
+    spec:
+      containers:
+        - name: orders
+          image: canteen-orders:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: VERSION, value: v1}
+          ports: [{containerPort: 8080}]
+          readinessProbe:                 # send users here only when the app is ready
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 1
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:                      # finish current users before stopping
+              exec: {command: ["sleep", "4"]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector: {app: orders}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: web}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # start the new pod before stopping the old one
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: canteen-web:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: VERSION, value: v1}
+          ports: [{containerPort: 8080}]
+          readinessProbe:                 # send users here only when the app is ready
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 1
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:                      # finish current users before stopping
+              exec: {command: ["sleep", "4"]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: NodePort
+  selector: {app: web}
+  ports: [{port: 8080, targetPort: 8080, nodePort: 30080}]
